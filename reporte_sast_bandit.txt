@@ -1,0 +1,58 @@
+Run started:2026-11-16 19:46:27.331178+00:00
+
+Test results:
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'django-insecure-petcare-aws-cloud-architecture-key'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: ./config/settings.py:7:13
+6	
+7	SECRET_KEY = 'django-insecure-petcare-aws-cloud-architecture-key'
+8	
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'admin1234.'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: ./config/settings.py:98:8
+97	        'USER': 'postgres',
+98	        'PASSWORD': 'admin1234.',
+99	        'HOST': 'petcare-db.chlw4hzfwyp7.us-east-1.rds.amazonaws.com',
+100	        'PORT': '5432',
+101	    }
+102	}
+103	
+104	AUTH_PASSWORD_VALIDATORS = [
+105	    {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
+106	    {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'django-insecure-petcare-key-produccion-aws'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: ./petcare/settings.py:6:13
+5	
+6	SECRET_KEY = 'django-insecure-petcare-key-produccion-aws'
+7	
+
+--------------------------------------------------
+
+Code scanned:
+	Total lines of code: 409
+	Total lines skipped (#nosec): 0
+	Total potential issues skipped due to specifically being disabled (e.g., #nosec BXXX): 0
+
+Run metrics:
+	Total issues (by severity):
+		Undefined: 0
+		Low: 3
+		Medium: 0
+		High: 0
+	Total issues (by confidence):
+		Undefined: 0
+		Low: 0
+		Medium: 3
+		High: 0
+Files skipped (0):

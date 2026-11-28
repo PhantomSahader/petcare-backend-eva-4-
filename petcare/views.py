@@ -1,62 +1,56 @@
-from django.shortcuts import render, redirect
-from django.contrib.auth import authenticate, login, logout
-from django.contrib.auth.decorators import login_required
-from django.contrib import messages
-from rest_framework import viewsets
-from .models import Tutor, Mascota, Veterinario, CitaMedica, FichaMedica, RecordatorioPreventivo
-from .serializers import (
-    TutorSerializer, MascotaSerializer, VeterinarioSerializer,
-    CitaMedicaSerializer, FichaMedicaSerializer, RecordatorioPreventivoSerializer
-)
+from rest_framework.permissions import AllowAny
+from rest_framework.decorators import permission_classes
+import boto3
+from rest_framework import viewsets, permissions, status
+from rest_framework.response import Response
+from rest_framework.decorators import api_view
+from django.contrib.auth.models import User
+from .models import Mascota, CitaMedica
+from .serializers import MascotaSerializer, CitaMedicaSerializer
 
-# --- VISTAS DE AUTENTICACIÓN Y NAVEGACIÓN ---
-
-@login_required(login_url='/login/')
-def index_view(request):
-    return render(request, 'petcare/index.html')
-
-def login_view(request):
-    if request.user.is_authenticated:
-        return redirect('/')
-    
-    if request.method == 'POST':
-        u = request.POST.get('username')
-        p = request.POST.get('password')
-        user = authenticate(request, username=u, password=p)
-        if user is not None:
-            login(request, user)
-            return redirect('/')
-        else:
-            messages.error(request, 'Usuario o contraseña incorrectos.')
-            
-    return render(request, 'petcare/login.html')
-
-def logout_view(request):
-    logout(request)
-    return redirect('/login/')
-
-# --- VIEWSETS DE LA API REST ---
-
-class TutorViewSet(viewsets.ModelViewSet):
-    queryset = Tutor.objects.all()
-    serializer_class = TutorSerializer
+class EsVeterinarioOSoloLectura(permissions.BasePermission):
+    def has_permission(self, request, view):
+        if not request.user or not request.user.is_authenticated:
+            return False
+        if request.method in permissions.SAFE_METHODS:
+            return True
+        return bool(request.user.is_staff)
 
 class MascotaViewSet(viewsets.ModelViewSet):
     queryset = Mascota.objects.all()
     serializer_class = MascotaSerializer
+    permission_classes = [EsVeterinarioOSoloLectura]
 
-class VeterinarioViewSet(viewsets.ModelViewSet):
-    queryset = Veterinario.objects.all()
-    serializer_class = VeterinarioSerializer
+    def perform_create(self, serializer):
+        mascota = serializer.save(propietario=self.request.user)
+        try:
+            sns = boto3.client('sns', region_name='us-east-1')
+            topics = sns.list_topics()
+            topic_arn = next((t['TopicArn'] for t in topics.get('Topics', []) if 'petcare-alertas-topic' in t['TopicArn']), None)
+            if topic_arn:
+                mensaje = f"¡Alerta PetCare! Se ha registrado una nueva mascota:\n\n- Nombre: {mascota.nombre}\n- Especie: {mascota.especie}\n- Propietario: {self.request.user.username}"
+                sns.publish(TopicArn=topic_arn, Message=mensaje, Subject='Nueva Mascota Registrada - PetCare')
+        except Exception as e:
+            print(f"Error al enviar notificación SNS: {e}")
 
 class CitaMedicaViewSet(viewsets.ModelViewSet):
     queryset = CitaMedica.objects.all()
     serializer_class = CitaMedicaSerializer
+    permission_classes = [EsVeterinarioOSoloLectura]
 
-class FichaMedicaViewSet(viewsets.ModelViewSet):
-    queryset = FichaMedica.objects.all()
-    serializer_class = FichaMedicaSerializer
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def registro_usuario(request):
+    username = request.data.get('username')
+    email = request.data.get('email')
+    password = request.data.get('password')
+    if not username or not password:
+        return Response({'error': 'Faltan campos obligatorios'}, status=status.HTTP_400_BAD_REQUEST)
+    if User.objects.filter(username=username).exists():
+        return Response({'error': 'El usuario ya existe'}, status=status.HTTP_400_BAD_REQUEST)
+    user = User.objects.create_user(username=username, email=email, password=password, is_staff=False, is_superuser=False)
+    return Response({'mensaje': 'Usuario creado exitosamente'}, status=status.HTTP_201_CREATED)
 
-class RecordatorioPreventivoViewSet(viewsets.ModelViewSet):
-    queryset = RecordatorioPreventivo.objects.all()
-    serializer_class = RecordatorioPreventivoSerializer
+@api_view(['POST'])
+def recuperar_password(request):
+    return Response({'mensaje': 'Instrucciones enviadas'})
